@@ -182,6 +182,35 @@ def ensure_migrations(c):
             c.execute(f"ALTER TABLE participants ADD COLUMN {col} {ddl}")
 
 
+def seed_demo_account(c):
+    demo = c.execute("SELECT id FROM users WHERE lower(email)=lower(?)", ("demo@zoom.local",)).fetchone()
+    if demo:
+        demo_id = demo["id"]
+    else:
+        cur = c.execute(
+            "INSERT INTO users(name,email,password_hash) VALUES(?,?,?)",
+            ("Demo User", "demo@zoom.local", hash_password("ZoomDemo123")),
+        )
+        demo_id = cur.lastrowid
+
+    now = datetime.now()
+    meetings = [
+        ("Quarterly Product Planning", "Align priorities, milestones, and owners for the next quarter.", now + timedelta(days=1, hours=2), 60, "scheduled"),
+        ("Customer Success Check-in", "Review onboarding progress and next steps with the customer team.", now + timedelta(days=3, hours=4), 30, "scheduled"),
+        ("Engineering Sprint Review", "Demo completed work and discuss improvements for the next sprint.", now + timedelta(days=7, hours=1), 45, "scheduled"),
+        ("Marketing Campaign Retrospective", "Review campaign results, learnings, and follow-up actions.", now - timedelta(days=1), 45, "ended"),
+        ("Design System Workshop", "Finalize component priorities and accessibility improvements.", now - timedelta(days=3), 60, "ended"),
+        ("Weekly Leadership Sync", "Share team updates, risks, and decisions.", now - timedelta(days=6), 30, "ended"),
+    ]
+    for title, description, scheduled_at, duration, status in meetings:
+        exists = c.execute("SELECT 1 FROM meetings WHERE host_id=? AND title=?", (demo_id, title)).fetchone()
+        if not exists:
+            c.execute(
+                "INSERT INTO meetings(code,title,description,host_id,scheduled_at,duration_min,status) VALUES(?,?,?,?,?,?,?)",
+                (new_code(c), title, description, demo_id, scheduled_at.isoformat(timespec="minutes"), duration, status),
+            )
+
+
 def init_db():
     with get_db() as c:
         c.executescript(SCHEMA)
@@ -207,6 +236,7 @@ def init_db():
                     (new_code(c), t, d, when.isoformat(timespec="minutes"), dur, st),
                 )
             c.execute("COMMIT")
+        seed_demo_account(c)
 
 
 @asynccontextmanager

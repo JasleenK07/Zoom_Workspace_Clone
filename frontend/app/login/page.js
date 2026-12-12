@@ -6,10 +6,13 @@ import { useRouter } from "next/navigation";
 import { api, extractMeetingCode, getToken, setToken } from "../../lib/api";
 import { ZoomLogo } from "../../components/Icons";
 
+const DEMO_EMAIL = "demo@zoom.local";
+const DEMO_PASSWORD = "ZoomDemo123";
+
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(DEMO_EMAIL);
+  const [password, setPassword] = useState(DEMO_PASSWORD);
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -24,10 +27,9 @@ export default function LoginPage() {
     }
   }, [router]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const signIn = async (loginEmail, loginPassword) => {
     setError("");
-    if (!email.trim() || !password) {
+    if (!loginEmail.trim() || !loginPassword) {
       setError("Please enter your email address and password.");
       return;
     }
@@ -35,7 +37,7 @@ export default function LoginPage() {
     try {
       const res = await api("/api/auth/login", {
         method: "POST",
-        body: { email: email.trim(), password },
+        body: { email: loginEmail.trim(), password: loginPassword },
       });
       setToken(res.access_token);
       sessionStorage.setItem("name", res.user.name);
@@ -45,6 +47,17 @@ export default function LoginPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    signIn(email, password);
+  };
+
+  const useDemoAccount = () => {
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
+    signIn(DEMO_EMAIL, DEMO_PASSWORD);
   };
 
   const handleGuestJoin = async (e) => {
@@ -81,6 +94,16 @@ export default function LoginPage() {
         <div className="zw-auth-card">
           <h1>Sign In</h1>
           <p className="zw-auth-sub">Sign in to manage meetings, schedules, and your workspace.</p>
+
+          <div className="zw-demo-account">
+            <div>
+              <strong>Try the demo workspace</strong>
+              <span>{DEMO_EMAIL} · {DEMO_PASSWORD}</span>
+            </div>
+            <button type="button" className="zw-btn zw-btn-primary" onClick={useDemoAccount} disabled={busy}>
+              Use demo account
+            </button>
+          </div>
 
           <form onSubmit={handleSubmit}>
             <label className="zw-label" htmlFor="login-email">

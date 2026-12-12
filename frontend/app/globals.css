@@ -2614,6 +2614,41 @@ button {
   line-height: 1.45;
 }
 
+.zw-demo-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+}
+
+.zw-demo-account div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.zw-demo-account strong {
+  color: #1e3a8a;
+  font-size: 13px;
+}
+
+.zw-demo-account span {
+  color: #475569;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.zw-demo-account .zw-btn {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
 .zw-password-wrap {
   position: relative;
   display: flex;

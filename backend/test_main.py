@@ -1,8 +1,7 @@
-import os
 import sqlite3
-import tempfile
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -11,15 +10,18 @@ import main
 
 class ZoomBackendTestSuite(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.TemporaryDirectory()
         self.orig_db = main.DB
-        main.DB = os.path.join(self.tmpdir.name, "test_zoom.db")
+        self.test_db = Path(__file__).with_name(".test_zoom.db")
+        for suffix in ("", "-shm", "-wal"):
+            self.test_db.with_name(self.test_db.name + suffix).unlink(missing_ok=True)
+        main.DB = str(self.test_db)
         main.init_db()
         self.client = TestClient(main.app)
 
     def tearDown(self):
         main.DB = self.orig_db
-        self.tmpdir.cleanup()
+        for suffix in ("", "-shm", "-wal"):
+            self.test_db.with_name(self.test_db.name + suffix).unlink(missing_ok=True)
 
     def register_user(self, full_name="Jamie Chen", email="jamie@example.com", password="Password123"):
         return self.client.post(
@@ -67,6 +69,20 @@ class ZoomBackendTestSuite(unittest.TestCase):
         me = self.client.get("/api/auth/me", headers=self.auth_headers(token))
         self.assertEqual(me.status_code, 200)
         self.assertEqual(me.json()["name"], "Jamie Chen")
+
+    def test_demo_account_and_meetings_are_seeded_once(self):
+        login = self.client.post("/api/auth/login", json={"email": "demo@zoom.local", "password": "ZoomDemo123"})
+        self.assertEqual(login.status_code, 200)
+        self.assertEqual(login.json()["user"]["name"], "Demo User")
+        demo_id = login.json()["user"]["id"]
+        main.init_db()
+        conn = sqlite3.connect(main.DB)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM users WHERE email='demo@zoom.local'").fetchone()[0], 1)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM meetings WHERE host_id=?", (demo_id,)).fetchone()[0], 6)
+        conn.close()
+        headers = self.auth_headers(login.json()["access_token"])
+        self.assertEqual(len(self.client.get("/api/meetings/upcoming", headers=headers).json()), 3)
+        self.assertGreaterEqual(len(self.client.get("/api/meetings/recent", headers=headers).json()), 3)
 
     def test_instant_schedule_and_user_isolation(self):
         t1 = self.register_user("Host One", "host1@example.com").json()["access_token"]
