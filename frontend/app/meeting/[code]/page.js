@@ -524,6 +524,7 @@ export default function MeetingRoomPage() {
     try {
       const res = await api(`/api/meetings/${code}/join`, {
         method: "POST",
+        skipAuth: sessionStorage.getItem("hostCode") !== code,
         body: {
           display_name: cleanName,
           is_muted: !micOn,
@@ -612,6 +613,11 @@ export default function MeetingRoomPage() {
     () => participants.filter((p) => p.id !== pid),
     [participants, pid]
   );
+  const selfParticipant = useMemo(
+    () => participants.find((p) => p.id === pid),
+    [participants, pid]
+  );
+  const currentUserIsHost = selfParticipant ? Boolean(selfParticipant.is_host) : isHostFlag;
 
   if (loadingMeeting) {
     return (
@@ -824,7 +830,7 @@ export default function MeetingRoomPage() {
                   </span>
                 )}
                 <span>
-                  {name} (You){isHostFlag ? " · Host" : ""}
+                  {name} (You) · {currentUserIsHost ? "Host" : "Participant"}
                 </span>
               </span>
             </div>
@@ -850,8 +856,7 @@ export default function MeetingRoomPage() {
                     </span>
                   )}
                   <span>
-                    {p.display_name}
-                    {p.is_host ? " · Host" : ""}
+                    {p.display_name} · {p.is_host ? "Host" : "Participant"}
                   </span>
                 </span>
               </div>
@@ -907,7 +912,7 @@ export default function MeetingRoomPage() {
                               {p.display_name}
                               {isSelf ? " (You)" : ""}
                             </div>
-                            {p.is_host ? <small className="zr-host-tag">Host</small> : null}
+                            <small className="zr-host-tag">{p.is_host ? "Host" : "Participant"}</small>
                           </div>
                         </div>
                         <div className="zr-part-icons">
@@ -1038,7 +1043,7 @@ export default function MeetingRoomPage() {
             {leavingBusy ? "Leaving..." : "Leave"}
           </button>
 
-          {isHostFlag && (
+          {currentUserIsHost && (
             <button
               type="button"
               className="btn red zr-end-all-btn"

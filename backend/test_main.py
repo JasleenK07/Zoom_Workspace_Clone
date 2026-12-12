@@ -139,6 +139,8 @@ class ZoomBackendTestSuite(unittest.TestCase):
 
         parts = self.client.get(f"/api/meetings/{code}/participants").json()
         self.assertEqual(len(parts), 2)
+        self.assertTrue(next(p for p in parts if p["id"] == j_host.json()["participant_id"])["is_host"])
+        self.assertFalse(next(p for p in parts if p["id"] == j_guest.json()["participant_id"])["is_host"])
 
         # Guest cannot end meeting (401) and non-host user cannot end meeting (403)
         self.assertEqual(self.client.post(f"/api/meetings/{code}/end").status_code, 401)
@@ -167,6 +169,17 @@ class ZoomBackendTestSuite(unittest.TestCase):
             self.client.post(f"/api/meetings/{code}/join", json={"display_name": "Late Guest"}).status_code,
             410,
         )
+
+    def test_second_join_with_host_token_is_not_another_host(self):
+        host_token = self.register_user("Host User", "duplicate-host@example.com").json()["access_token"]
+        meeting = self.client.post("/api/meetings/instant", json={}, headers=self.auth_headers(host_token)).json()
+        code = meeting["code"]
+        host = self.client.post(f"/api/meetings/{code}/join", json={"display_name": "Host User"}, headers=self.auth_headers(host_token))
+        guest = self.client.post(f"/api/meetings/{code}/join", json={"display_name": "Jas"}, headers=self.auth_headers(host_token))
+        self.assertTrue(host.json()["is_host"])
+        self.assertFalse(guest.json()["is_host"])
+        parts = self.client.get(f"/api/meetings/{code}/participants").json()
+        self.assertEqual(sum(bool(p["is_host"]) for p in parts), 1)
 
     def test_invalid_inputs_and_not_found(self):
         token = self.register_user().json()["access_token"]

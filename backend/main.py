@@ -502,7 +502,11 @@ def join(code: str, b: Join, user: Optional[dict] = Depends(get_optional_user)):
         if m["status"] == "ended":
             raise HTTPException(410, "This meeting has ended.")
 
-        is_host = 1 if (user and user["id"] == m["host_id"]) else 0
+        active_host = c.execute(
+            "SELECT 1 FROM participants WHERE meeting_id=? AND is_host=1 AND left_at IS NULL",
+            (m["id"],),
+        ).fetchone()
+        is_host = 1 if (user and user["id"] == m["host_id"] and not active_host) else 0
 
         cur = c.execute(
             """

@@ -28,7 +28,7 @@ export async function api(path, opts = {}) {
   const token = getToken();
   const headers = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(token && !opts.skipAuth ? { Authorization: `Bearer ${token}` } : {}),
     ...(opts.headers || {}),
   };
 
